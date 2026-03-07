@@ -1,0 +1,10 @@
+{
+  "extends": "@roadmapkit/config/tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2017",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "module": "ESNext",
+    "noEmit": true
+  },
+  "include": ["src/**/*", "build.mjs"]
+}

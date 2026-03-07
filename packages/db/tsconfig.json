@@ -1,0 +1,9 @@
+{
+  "extends": "@roadmapkit/config/tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "target": "ES2022",
+    "noEmit": true
+  },
+  "include": ["src/**/*", "drizzle.config.ts"]
+}

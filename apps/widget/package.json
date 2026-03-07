@@ -1,0 +1,15 @@
+{
+  "name": "@roadmapkit/widget",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs",
+    "type-check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@roadmapkit/config": "workspace:*",
+    "esbuild": "^0.21.0",
+    "typescript": "^5.4.0"
+  }
+}
