@@ -17,11 +17,11 @@
   },
   "dependencies": {
     "drizzle-orm": "^0.33.0",
-    "postgres": "^3.4.4"
+    "postgres": "^3.4.8"
   },
   "devDependencies": {
     "@roadmapkit/config": "workspace:*",
-    "drizzle-kit": "^0.24.0",
+    "drizzle-kit": "^0.24.2",
     "typescript": "^5.4.0"
   }
 }
