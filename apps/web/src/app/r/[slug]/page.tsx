@@ -1,23 +1,29 @@
 import { notFound } from "next/navigation";
 import { getDb, roadmaps, roadmapItems } from "@roadmapkit/db";
 import { eq, asc } from "drizzle-orm";
+import { RoadmapBoard } from "@/components/public/roadmap-board";
+import { Globe } from "lucide-react";
 
 interface Props {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ embed?: string }>;
 }
 
-const statusLabels: Record<string, string> = {
-  planned: "Planned",
-  "in-progress": "In Progress",
-  shipped: "Shipped",
-};
+export async function generateMetadata({ params }: Props) {
+  const { slug } = await params;
+  const db = getDb();
+  const [roadmap] = await db
+    .select()
+    .from(roadmaps)
+    .where(eq(roadmaps.slug, slug))
+    .limit(1);
 
-const statusColors: Record<string, string> = {
-  planned: "#6366f1",
-  "in-progress": "#f59e0b",
-  shipped: "#10b981",
-};
+  if (!roadmap) return { title: "Roadmap Not Found" };
+
+  return {
+    title: `${roadmap.name} — Roadmap`,
+    description: roadmap.description ?? `Public roadmap for ${roadmap.name}`,
+  };
+}
 
 export default async function PublicRoadmapPage({ params }: Props) {
   const { slug } = await params;
@@ -39,76 +45,78 @@ export default async function PublicRoadmapPage({ params }: Props) {
     .where(eq(roadmapItems.roadmapId, roadmap.id))
     .orderBy(asc(roadmapItems.order));
 
-  const grouped: Record<string, typeof items> = {
-    planned: items.filter((i) => i.status === "planned"),
-    "in-progress": items.filter((i) => i.status === "in-progress"),
-    shipped: items.filter((i) => i.status === "shipped"),
-  };
-
   return (
-    <main className="min-h-screen bg-gray-50 py-12 px-4">
-      <div className="max-w-4xl mx-auto">
-        <div className="mb-10 text-center">
-          <h1 className="text-4xl font-bold text-gray-900 mb-2">{roadmap.name}</h1>
+    <div className="min-h-screen bg-slate-950">
+      {/* Header */}
+      <header className="border-b border-slate-800 bg-slate-900/50 backdrop-blur-sm sticky top-0 z-10">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
+          <a
+            href="/"
+            className="text-lg font-bold text-white hover:text-violet-300 transition-colors"
+          >
+            Roadmap<span className="text-violet-500">Kit</span>
+          </a>
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            <Globe className="h-3.5 w-3.5" />
+            Public Roadmap
+          </div>
+        </div>
+      </header>
+
+      {/* Hero */}
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+        <div className="mb-8 text-center">
+          <h1 className="text-3xl sm:text-4xl font-bold text-white mb-3">
+            {roadmap.name}
+          </h1>
           {roadmap.description && (
-            <p className="text-gray-500 text-lg">{roadmap.description}</p>
+            <p className="text-slate-400 text-lg max-w-2xl mx-auto">
+              {roadmap.description}
+            </p>
           )}
+          {/* Stats row */}
+          <div className="flex items-center justify-center gap-6 mt-6 text-sm text-slate-500">
+            <span>
+              <span className="text-white font-semibold">
+                {items.filter((i) => i.status === "planned").length}
+              </span>{" "}
+              Planned
+            </span>
+            <span className="text-slate-700">·</span>
+            <span>
+              <span className="text-white font-semibold">
+                {items.filter((i) => i.status === "in-progress").length}
+              </span>{" "}
+              In Progress
+            </span>
+            <span className="text-slate-700">·</span>
+            <span>
+              <span className="text-white font-semibold">
+                {items.filter((i) => i.status === "shipped").length}
+              </span>{" "}
+              Shipped
+            </span>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {(["planned", "in-progress", "shipped"] as const).map((status) => (
-            <div key={status} className="bg-white rounded-xl border border-gray-200 p-4">
-              <div className="flex items-center gap-2 mb-4">
-                <span
-                  className="w-2.5 h-2.5 rounded-full"
-                  style={{ backgroundColor: statusColors[status] }}
-                />
-                <h2 className="font-semibold text-gray-800">
-                  {statusLabels[status]}
-                </h2>
-                <span className="ml-auto text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">
-                  {grouped[status]?.length ?? 0}
-                </span>
-              </div>
-              <div className="space-y-3">
-                {(grouped[status] ?? []).map((item) => (
-                  <div
-                    key={item.id}
-                    className="border border-gray-100 rounded-lg p-3 hover:border-indigo-200 transition-colors"
-                  >
-                    <p className="font-medium text-gray-900 text-sm">{item.title}</p>
-                    {item.description && (
-                      <p className="text-gray-500 text-xs mt-1 line-clamp-2">
-                        {item.description}
-                      </p>
-                    )}
-                    <div className="flex items-center justify-between mt-2">
-                      {item.eta && (
-                        <span className="text-xs text-gray-400">ETA: {item.eta}</span>
-                      )}
-                      <span className="text-xs text-indigo-600 font-medium ml-auto">
-                        👍 {item.voteCount}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-                {(grouped[status] ?? []).length === 0 && (
-                  <p className="text-xs text-gray-400 text-center py-4">Nothing here yet</p>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+        {/* Roadmap board with client interactivity */}
+        <RoadmapBoard
+          items={items as Parameters<typeof RoadmapBoard>[0]["items"]}
+          slug={roadmap.slug}
+          roadmapId={roadmap.id}
+        />
 
-        <div className="mt-8 text-center">
-          <p className="text-xs text-gray-400">
-            Powered by{" "}
-            <a href="https://roadmapkit.threestack.io" className="text-indigo-500 hover:underline">
-              RoadmapKit
-            </a>
-          </p>
+        {/* Footer */}
+        <div className="mt-12 text-center text-xs text-slate-700">
+          Powered by{" "}
+          <a
+            href="https://roadmapkit.threestack.io"
+            className="text-violet-500/60 hover:text-violet-400 transition-colors"
+          >
+            RoadmapKit
+          </a>
         </div>
       </div>
-    </main>
+    </div>
   );
 }
