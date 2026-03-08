@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getDb, subscribers, roadmaps } from "@roadmapkit/db";
 import { eq, and } from "drizzle-orm";
 import { nanoid } from "nanoid";
-import { ok, err } from "@/lib/api";
+import { rateLimit, getClientIp, ok, err } from "@/lib/api";
 import { sendSubscribeVerification } from "@/lib/email";
 
 const subscribeSchema = z.object({
@@ -12,6 +12,11 @@ const subscribeSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  if (!rateLimit(`subscribe:${ip}`, 5)) {
+    return err("Rate limit exceeded. Try again in a minute.", 429);
+  }
+
   const body = await req.json().catch(() => null);
   const parsed = subscribeSchema.safeParse(body);
   if (!parsed.success) return err(parsed.error.issues[0]?.message ?? "Invalid input", 400);

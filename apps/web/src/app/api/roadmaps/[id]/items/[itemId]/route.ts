@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { getDb, roadmaps, roadmapItems, workspaces, votes, subscribers } from "@roadmapkit/db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, isNotNull } from "drizzle-orm";
 import { getCurrentUser } from "@/lib/auth";
 import { ok, err } from "@/lib/api";
 import { sendStatusChange } from "@/lib/email";
@@ -81,7 +81,7 @@ export async function PATCH(
             .where(
               and(
                 eq(votes.itemId, itemId),
-                // verifiedAt IS NOT NULL
+                isNotNull(votes.verifiedAt)
               )
             );
           const subscriberEmails = await db

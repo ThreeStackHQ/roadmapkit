@@ -6,6 +6,13 @@ import { getCurrentUser } from "@/lib/auth";
 import { getStripe } from "@/lib/stripe";
 import { ok, err } from "@/lib/api";
 
+function getAllowedPriceIds(): string[] {
+  return [
+    process.env.STRIPE_PRICE_INDIE,
+    process.env.STRIPE_PRICE_PRO,
+  ].filter(Boolean) as string[];
+}
+
 const checkoutSchema = z.object({
   priceId: z.string().min(1),
 });
@@ -17,6 +24,12 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const parsed = checkoutSchema.safeParse(body);
   if (!parsed.success) return err("Invalid priceId", 400);
+
+  // SEC: Only allow known Stripe price IDs to prevent plan manipulation
+  const allowedPriceIds = getAllowedPriceIds();
+  if (allowedPriceIds.length > 0 && !allowedPriceIds.includes(parsed.data.priceId)) {
+    return err("Invalid plan selected", 400);
+  }
 
   const db = getDb();
   const [ws] = await db
