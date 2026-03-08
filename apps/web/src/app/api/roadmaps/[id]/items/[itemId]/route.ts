@@ -39,9 +39,6 @@ const updateItemSchema = z.object({
   order: z.number().int().optional(),
 });
 
-// 24h digest guard — in-memory: itemId -> timestamp
-const digestGuard = new Map<string, number>();
-
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string; itemId: string }> }
@@ -65,16 +62,27 @@ export async function PATCH(
     .returning();
 
   // Status change notification — max 1 per item per 24h
+  // Uses DB lastDigestAt column (not in-memory map) for multi-instance safety
   if (
     parsed.data.status &&
     parsed.data.status !== owned.item.status
   ) {
-    const lastDigest = digestGuard.get(itemId) ?? 0;
-    const now = Date.now();
-    if (now - lastDigest > 24 * 60 * 60 * 1000) {
-      digestGuard.set(itemId, now);
+    const lastDigestAt = owned.item.lastDigestAt;
+    const now = new Date();
+    const digestAllowed =
+      !lastDigestAt ||
+      now.getTime() - lastDigestAt.getTime() > 24 * 60 * 60 * 1000;
+
+    if (digestAllowed) {
+      // Persist lastDigestAt to DB immediately (before async work)
+      await db
+        .update(roadmapItems)
+        .set({ lastDigestAt: now })
+        .where(eq(roadmapItems.id, itemId));
+
       setImmediate(async () => {
         try {
+          // Only notify verified voters
           const voterEmails = await db
             .select({ email: votes.email })
             .from(votes)
@@ -84,10 +92,17 @@ export async function PATCH(
                 isNotNull(votes.verifiedAt)
               )
             );
+
+          // Only notify verified subscribers
           const subscriberEmails = await db
             .select({ email: subscribers.email })
             .from(subscribers)
-            .where(eq(subscribers.roadmapId, id));
+            .where(
+              and(
+                eq(subscribers.roadmapId, id),
+                isNotNull(subscribers.verifiedAt)
+              )
+            );
 
           const allEmails = [
             ...new Set([
